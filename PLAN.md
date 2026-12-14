@@ -141,6 +141,13 @@
 - [x] Permission `packages: write` dihapus (tidak perlu untuk Docker Hub).
 - [x] README dikembalikan ke Docker Hub.
 
+## Perbaiki unduhan model di Docker (selesai)
+
+- [x] `hf_hub_download` memakai `local_dir` sehingga menghasilkan file asli, bukan symlink.
+- [x] `local_dir` diarahkan langsung ke folder ComfyUI (tanpa staging) agar tidak ada salinan ganda, hemat ~12,6 GB disk.
+- [x] `download_models.py` dipisah jadi `fetch()` + `main()` agar bisa diuji.
+- [x] `test_download_models.py`: cek file asli (bukan symlink), subfolder repo, idempoten, dan jalur gagal.
+
 ## Verification Log
 
 - 2026-12-13 — `python -m py_compile` + `python test_dracin_pipeline.py` + `python test_video_pipeline.py` — exit 0; self-check lulus.
@@ -191,6 +198,8 @@
 - 2026-12-14 — login Docker Hub gagal: `jayras150` tidak ada di Docker Hub (HTTP 404), jadi `github.repository_owner` bukan username Docker Hub.
 - 2026-12-14 — workflow diganti ke ghcr.io — exit 0; YAML valid, permission packages:write, tanpa rujukan DOCKER_PAT.
 - 2026-12-14 — dikembalikan ke Docker Hub — exit 0; username `sujinwo555` dari env, password tetap `secrets.DOCKER_PAT`.
+- 2026-12-14 — build Docker Hub gagal di langkah build: `FileNotFoundError` pada file model karena `shutil.move` memindahkan symlink dari `hf_hub_download`, bukan file aslinya.
+- 2026-12-14 — perbaikan `download_models.py` — exit 0; `test_download_models.py` lulus (file asli bukan symlink, subfolder repo, idempoten, jalur gagal).
 
 Catatan: `pnpm typecheck`/`pnpm test` tidak relevan (proyek Python-only).
 
