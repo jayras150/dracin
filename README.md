@@ -18,7 +18,7 @@ story_config.json  ->  LLM pembuat alur  ->  episode script  ->  Wan2.2 video  -
 | `ipywidgets` | UI tombol di JupyterLab |
 | `python-dotenv` | opsional (ada fallback parser manual) |
 | FFmpeg + ffprobe | wajib, harus ada di `PATH` |
-| GPU | untuk Wan2.2 (inference video) |
+| GPU | untuk Wan2.2 lewat ComfyUI |
 | Endpoint LLM | OpenAI-compatible (`/chat/completions`) |
 
 Cek cepat:
@@ -56,12 +56,16 @@ LLM_TEMPERATURE=0.7
 LLM_MAX_TOKENS=4096
 LLM_TIMEOUT=120
 
-# Wan2.2 video
-WAN_REPO=/workspace/Wan2.2
-WAN_CKPT_DIR=/workspace/Wan2.2-TI2V-5B
-WAN_SIZE=1280*704
-WAN_PYTHON=python
-# Index CUDA untuk install torch: cu124, cu126, cu128
+# Wan2.2 video (ComfyUI + GGUF)
+COMFY_URL=http://127.0.0.1:8188
+COMFY_DIR=/opt/ComfyUI
+WAN_UNET=Wan2.2-TI2V-5B-Q8_0.gguf
+WAN_CLIP=umt5_xxl_fp8_e4m3fn_scaled.safetensors
+WAN_VAE=wan2.2_vae.safetensors
+WAN_USE_GGUF=true
+WAN_WIDTH=1280
+WAN_HEIGHT=704
+WAN_FPS=24
 CUDA_VERSION=cu124
 
 # Batas biaya per run
@@ -238,7 +242,7 @@ Serial selesai. Cursor: 101 | 34/200 panggilan (selesai)
 
 Di panel video:
 
-- `Wan2.2 repo` dan `ckpt_dir` sudah terisi dari `.env`
+- `ComfyUI URL` dan nama file model sudah terisi dari `.env`
 - `Bakar subtitle` aktif secara default
 
 Klik:
@@ -322,8 +326,7 @@ from settings import wan_config
 
 wan = wan_config()
 results = run_video_serial(
-    wan_repo=wan["wan_repo"],
-    ckpt_dir=wan["ckpt_dir"],
+    comfy_url=wan["comfy_url"],
     size=wan["size"],
     episodes=[1, 2, 3],
     subtitles=True,
@@ -343,7 +346,10 @@ state = load_json("story_state.json")
 script = state["episode_scripts"]["1"]
 
 manifest = build_shot_manifest({"episode": 1, "shots": episodes_to_shots(script, config)}, "outputs")
-clips = generate_episode_clips(manifest, "/workspace/Wan2.2", "/workspace/Wan2.2-TI2V-5B")
+clips = generate_episode_clips(
+    manifest, wan["comfy_url"], wan["width"], wan["height"], wan["fps"],
+    unet_name=wan["unet_name"], clip_name=wan["clip_name"], vae_name=wan["vae_name"],
+)
 episode = assemble_episode(clips, "outputs/episode_001.mp4")
 episode = add_subtitles(episode, script)
 record_video_output("story_state.json", state, 1, episode)
@@ -361,11 +367,16 @@ record_video_output("story_state.json", state, 1, episode)
 | `settings.py` | pembaca `.env` |
 | `dracin_pipeline.py` | payload builder, pemanggil LLM, validasi, state |
 | `autopilot.py` | loop cerita dan loop video |
-| `setup_pipeline.py` | cek environment, clone, install, download model |
-| `video_pipeline.py` | shot manifest, runner Wan2.2, FFmpeg |
+| `setup_pipeline.py` | cek environment, clone ComfyUI, install, download model |
+| `comfy_workflow.py` | workflow API-format ComfyUI untuk Wan2.2 GGUF |
+| `comfy_client.py` | client ComfyUI: upload, queue, tunggu, ambil video |
+| `video_pipeline.py` | shot manifest, runner ComfyUI, FFmpeg |
 | `subtitle_pipeline.py` | ASS dari dialog beat, burn ke video |
 | `storage.py` | upload hasil video ke S3-compatible |
 | `test_vastai_episode.py` | uji 1 episode end-to-end lewat CLI |
+| `Dockerfile` | image untuk Vast.ai |
+| `docker/` | skrip bantu saat build image |
+| `.github/workflows/docker-build.yml` | build dan push image |
 
 ### Data dan hasil
 
@@ -465,7 +476,64 @@ Episode yang gagal validasi **ditolak** dan tidak masuk state.
 
 ---
 
-## 10. Penyimpanan S3 (opsional)
+## 10. Model video: Wan2.2 TI2V-5B GGUF
+
+Model video memakai GGUF dari `QuantStack/Wan2.2-TI2V-5B-GGUF` (kuantisasi Q8_0).
+
+### Kenapa GGUF
+
+| Aspek | Model penuh | GGUF Q8_0 |
+|---|---|---|
+| DiT | 18,6 GB (3 shard safetensors) | 5,03 GB (satu file) |
+| Total dengan encoder + VAE | 31,9 GB | 12,6 GB |
+| Muat di Docker runner gratis | tidak | ya |
+| VRAM | lebih besar | lebih hemat |
+| Backend | `generate.py` repo Wan-Video | ComfyUI + node ComfyUI-GGUF |
+
+### Tiga file yang dibutuhkan
+
+| File | Ukuran | Folder ComfyUI |
+|---|---|---|
+| `Wan2.2-TI2V-5B-Q8_0.gguf` | 5,03 GB | `models/unet/` |
+| `umt5_xxl_fp8_e4m3fn_scaled.safetensors` | 6,27 GB | `models/text_encoders/` |
+| `wan2.2_vae.safetensors` | 1,31 GB | `models/vae/` |
+
+### Batasan penting
+
+GGUF **hanya berisi DiT**, bukan model lengkap. Text encoder dan VAE tetap perlu diunduh terpisah.
+
+GGUF **tidak bisa dipakai** oleh `generate.py` resmi Wan-Video maupun diffusers:
+
+- `WanTransformer3DModel` di diffusers tidak punya `from_single_file`
+- `pipeline_wan.py` tidak mendukung GGUF
+- README repo GGUF menyatakan hanya didukung node `ComfyUI-GGUF`
+
+Karena itu pipeline video memakai ComfyUI sebagai backend.
+
+### Menyesuaikan model
+
+Semua nama file diatur lewat `.env`:
+
+```bash
+WAN_UNET=Wan2.2-TI2V-5B-Q8_0.gguf
+WAN_CLIP=umt5_xxl_fp8_e4m3fn_scaled.safetensors
+WAN_VAE=wan2.2_vae.safetensors
+WAN_USE_GGUF=true
+```
+
+Ganti `WAN_UNET` untuk memakai kuantisasi lain, misal `Wan2.2-TI2V-5B-Q4_K_M.gguf` (3,20 GB) kalau VRAM terbatas.
+
+Set `WAN_USE_GGUF=false` kalau memakai safetensors biasa dari Comfy-Org (`wan2.2_ti2v_5B_fp16.safetensors`, 9,31 GB) — node `UNETLoader` bawaan akan dipakai.
+
+### Resolusi dan frame
+
+- `width` dan `height` harus kelipatan 32 (model membulatkan ke bawah diam-diam kalau tidak)
+- `frames` harus `4n+1`: 17, 33, 49, 81, 121
+- default: 1280x704, 121 frame, 24 fps
+
+---
+
+## 11. Penyimpanan S3 (opsional)
 
 Hasil video per episode bisa langsung diunggah ke S3-compatible storage begitu episode selesai digabung.
 
@@ -522,19 +590,113 @@ S3_PREFIX=series-pertama
 
 ---
 
-## 11. Pemecahan masalah
+## 12. Docker image (untuk Vast.ai)
+
+Image dibangun di GitHub Actions lalu dipush ke Docker Hub, sehingga instance Vast.ai tidak perlu mengunduh dependency lagi.
+
+### File terkait
+
+| File | Isi |
+|---|---|
+| `Dockerfile` | base `pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime` |
+| `.github/workflows/docker-build.yml` | build dan push otomatis |
+| `.dockerignore` | mencegah `.env` dan artefak besar masuk image |
+| `docker/prepare_comfy_requirements.py` | saring torch dari requirements ComfyUI |
+| `docker/download_models.py` | unduh 3 file model saat build |
+| `docker/verify_modules.py` | cek modul wajib saat build |
+| `docker/verify_models.py` | cek file model saat build |
+
+### Isi image
+
+```text
+pytorch 2.5.1 + CUDA 12.4 + cuDNN 9
+FFmpeg, ffprobe, git
+ComfyUI di /opt/ComfyUI
+node ComfyUI-GGUF di /opt/ComfyUI/custom_nodes/ComfyUI-GGUF
+model: DiT GGUF Q8_0 (5,03 GB) + text encoder fp8 (6,27 GB) + VAE (1,31 GB)
+jupyterlab, ipywidgets, python-dotenv, boto3, huggingface_hub, hf_transfer
+kode aplikasi di /workspace/dracin
+```
+
+Model **dibake secara default** karena totalnya hanya ±12,6 GB sehingga muat di runner gratis.
+
+### Secret yang dibutuhkan
+
+| Secret | Isi |
+|---|---|
+| `DOCKER_PAT` | Docker Hub access token |
+
+Username Docker Hub diambil otomatis dari `github.repository_owner`. Kalau username Docker Hub Anda berbeda dari username GitHub, ubah baris `username:` di workflow.
+
+### Menjalankan build
+
+Otomatis saat push ke `main` yang mengubah `Dockerfile`, `setup_pipeline.py`, atau workflow itu sendiri.
+
+Manual: tab **Actions** -> **Build and push image** -> **Run workflow**.
+
+### Tag yang dihasilkan
+
+```text
+<user>/dracin:latest        <- image kode, ~8-10 GB
+<user>/dracin:latest-baked  <- dengan model, ~40 GB
+<user>/dracin:<sha7>        <- versi per commit
+```
+
+### Model dibake atau tidak
+
+| Mode | Ukuran | Build | Cara pakai |
+|---|---|---|---|
+| `bake_model=true` (default) | ~20 GB | ~40-70 menit | instance langsung siap |
+| `bake_model=false` | ~8-10 GB | ~15-25 menit | model diunduh saat instance jalan |
+
+Model GGUF Q8_0 dipilih karena totalnya ±12,6 GB, sehingga muat di runner GitHub gratis setelah pembersihan disk (workflow menghapus Android SDK, GHC, CodeQL, dotnet, Swift, boost, Edge, Chromium — total ±26 GB).
+
+Kalau build tetap kehabisan disk, pakai `bake_model=false` lalu unduh model saat runtime.
+
+### Pakai di Vast.ai
+
+1. Set image ke `<user>/dracin:latest`.
+2. Set environment variable berikut di template Vast.ai:
+
+```text
+COMFY_DIR=/opt/ComfyUI
+COMFY_URL=http://127.0.0.1:8188
+```
+
+3. Jalankan ComfyUI di dalam container:
+
+```bash
+python /opt/ComfyUI/main.py --listen 0.0.0.0 --port 8188
+```
+
+4. Isi `.env` di `/workspace/dracin/.env` (tidak ikut image, jadi harus dibuat di instance).
+
+5. Tekan `Cek ComfyUI` di notebook untuk memastikan server dan node GGUF terbaca.
+
+Kalau memakai `bake_model=false`, jalankan tombol `Setup lengkap ComfyUI + model` di notebook untuk mengunduh model sekali (tersimpan di volume instance).
+
+### Build lokal
+
+```bash
+docker build -t dracin:local .
+docker run --gpus all -p 8888:8888 -v "$PWD/.env:/workspace/dracin/.env" dracin:local
+```
+
+---
+
+## 13. Pemecahan masalah
 
 ### `.env belum lengkap: endpoint_url, model, api_key`
 
 Isi ketiga nilai itu di `.env`, atau set sebagai environment variable.
 
-### `Repo atau checkpoint belum siap`
+### `ComfyUI atau model belum siap`
 
-Jalankan tombol `Setup lengkap`, atau set `WAN_REPO` dan `WAN_CKPT_DIR` di `.env` ke lokasi yang benar.
+Jalankan tombol `Setup lengkap ComfyUI + model`, atau set `COMFY_DIR` di `.env` ke lokasi ComfyUI yang benar.
 
-### `generate.py tidak ditemukan`
+### `node type UnetLoaderGGUF tidak dikenal`
 
-`WAN_REPO` harus menunjuk folder hasil clone repo Wan2.2 yang berisi `generate.py`.
+Node `ComfyUI-GGUF` belum terpasang di `custom_nodes`. Jalankan `setup_comfy()`.
 
 ### `ffmpeg tidak ditemukan di PATH`
 
@@ -556,21 +718,29 @@ Cek VRAM. Kalau kurang, biarkan `--offload_model True` dan `--t5_cpu` aktif (def
 
 Pastikan `Bakar subtitle` aktif, dan pastikan beat punya field `dialogue`.
 
-### `Failed to build 'flash_attn'` / `No module named 'torch'`
+### Build Docker gagal: `no space left on device`
 
-Ini terjadi kalau `pip install -r requirements.txt` dijalankan apa adanya: `flash_attn` dibangun dari source dan butuh `torch` yang belum terpasang.
+Runner GitHub gratis hanya punya ±14 GB. Mode `bake_model=true` butuh ±42 GB. Workflow sudah menghapus Android SDK, GHC, CodeQL, dotnet, Swift, boost, Edge, dan Chromium (±26 GB), tapi hasilnya tetap tipis.
 
-Pipeline sekarang menangani ini otomatis:
+Solusi: pakai mode default (tanpa `bake_model`), lalu unduh model saat instance Vast.ai jalan. Model tersimpan di volume sehingga hanya sekali unduh.
 
-1. `torch` dan `torchvision` dipasang lebih dulu dari index CUDA (`CUDA_VERSION` di `.env`).
-2. `flash_attn`, `xformers`, `bitsandbytes`, dan `apex` disaring dari requirements dan tidak dipaksa dipasang.
-3. `flash_attn` dicoba terpisah dengan `--no-build-isolation`; kalau gagal, setup tetap lanjut karena Wan2.2 bisa jalan tanpa itu.
+### `ComfyUI tidak bisa dihubungi`
 
-Kalau masih gagal, sesuaikan `CUDA_VERSION` dengan driver GPU Anda (`cu124`, `cu126`, `cu128`).
+Server ComfyUI belum jalan. Jalankan:
+
+```bash
+python /opt/ComfyUI/main.py --listen 0.0.0.0 --port 8188
+```
+
+Lalu tekan `Cek ComfyUI` di notebook.
+
+### `ComfyUI menolak request` / `node type UnetLoaderGGUF tidak dikenal`
+
+Node `ComfyUI-GGUF` belum terpasang. Jalankan `setup_comfy()` atau tombol `Setup lengkap ComfyUI + model`.
 
 ### `dependency belum lengkap: ...`
 
-Modul wajib (`torch`, `diffusers`, `transformers`, `einops`, `ftfy`) belum bisa diimpor. Jalankan ulang cell Setup, lalu periksa pesan errornya.
+Modul wajib (`torch`, `gguf`, `diffusers`, `transformers`) belum bisa diimpor. Jalankan ulang setup, lalu periksa pesan errornya.
 
 ### `S3 gagal: ...` / upload tidak jalan
 
@@ -582,7 +752,7 @@ Ada clip yang hilang atau korup. Hapus folder `outputs` untuk episode itu lalu g
 
 ---
 
-## 12. Catatan produksi
+## 14. Catatan produksi
 
 Sudah kuat:
 

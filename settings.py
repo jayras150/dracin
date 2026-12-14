@@ -62,12 +62,18 @@ def llm_config(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
 
 
 def wan_config(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Konfigurasi video: ComfyUI + model GGUF."""
     config: dict[str, Any] = {
-        "wan_repo": _get("WAN_REPO", "/workspace/Wan2.2"),
-        "ckpt_dir": _get("WAN_CKPT_DIR", "/workspace/Wan2.2-TI2V-5B"),
-        "size": _get("WAN_SIZE", "1280*704"),
-        "python_bin": _get("WAN_PYTHON", "python"),
+        "comfy_url": _get("COMFY_URL", "http://127.0.0.1:8188"),
+        "unet_name": _get("WAN_UNET", "Wan2.2-TI2V-5B-Q8_0.gguf"),
+        "clip_name": _get("WAN_CLIP", "umt5_xxl_fp8_e4m3fn_scaled.safetensors"),
+        "vae_name": _get("WAN_VAE", "wan2.2_vae.safetensors"),
+        "use_gguf": _get("WAN_USE_GGUF", "true").lower() in {"1", "true", "yes", "ya"},
+        "width": int(_get("WAN_WIDTH", "1280")),
+        "height": int(_get("WAN_HEIGHT", "704")),
+        "fps": int(_get("WAN_FPS", "24")),
         "cuda": _get("CUDA_VERSION", "cu124"),
+        "comfy_dir": _get("COMFY_DIR", "/opt/ComfyUI"),
     }
     for key, value in (overrides or {}).items():
         if value not in (None, ""):

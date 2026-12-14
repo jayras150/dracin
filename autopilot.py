@@ -14,7 +14,7 @@ from dracin_pipeline import (
     update_state_atomic,
     validate_episode,
 )
-from settings import s3_config, s3_enabled
+from settings import s3_config, s3_enabled, wan_config
 from storage import upload_episode
 from subtitle_pipeline import add_subtitles
 from video_pipeline import assemble_episode, build_shot_manifest, generate_episode_clips
@@ -100,16 +100,14 @@ def run_story_serial(
 def run_video_serial(
     config_path="story_config.json",
     state_path="story_state.json",
-    wan_repo: str | Path = "/workspace/Wan2.2",
-    ckpt_dir: str | Path = "/workspace/Wan2.2-TI2V-5B",
-    size: str = "1280*704",
+    comfy_url: str = "http://127.0.0.1:8188",
     output_dir: str | Path = "outputs",
     episodes: list[int] | None = None,
     subtitles: bool = True,
     upload: bool = True,
     on_progress: Callable[[str], None] | None = None,
 ) -> dict[str, str]:
-    """Untuk setiap episode script: generate clip Wan, gabung, bakar subtitle, lalu upload ke S3."""
+    """Untuk setiap episode script: generate clip lewat ComfyUI, gabung, bakar subtitle, upload."""
     config = load_json(config_path)
     state = load_json(state_path)
     scripts = state.get("episode_scripts", {})
@@ -133,7 +131,14 @@ def run_video_serial(
             continue
         report(f"episode {number}: generate clip")
         manifest = build_shot_manifest({"episode": number, "shots": episodes_to_shots(script, config)}, output_dir)
-        clips = generate_episode_clips(manifest, wan_repo, ckpt_dir, size)
+        wan = wan_config()
+        clips = generate_episode_clips(
+            manifest, comfy_url,
+            wan["width"], wan["height"], wan["fps"],
+            unet_name=wan["unet_name"], clip_name=wan["clip_name"],
+            vae_name=wan["vae_name"], use_gguf=wan["use_gguf"],
+            on_progress=report,
+        )
         report(f"episode {number}: gabung {len(clips)} clip")
         target = Path(output_dir) / f"episode_{number:03d}.mp4"
         episode_file = assemble_episode(clips, target)

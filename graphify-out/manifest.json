@@ -1,8 +1,8 @@
 {
   "PLAN.md": {
-    "mtime": 1797230373.6673377,
-    "seen": 1797230387.0808017,
-    "ast_hash": "ec0f88af32015d0ec04efd6b505e2cf0",
+    "mtime": 1797235962.9619243,
+    "seen": 1797235966.1681998,
+    "ast_hash": "15bfca7f6783b6ad20b4471db05509c6",
     "semantic_hash": ""
   },
   "dracin_pipeline.py": {
@@ -42,21 +42,21 @@
     "semantic_hash": ""
   },
   "video_pipeline.py": {
-    "mtime": 1797222603.753867,
-    "seen": 1797222997.8251975,
-    "ast_hash": "7be53e6c546955285df00028690bfef7",
+    "mtime": 1797233983.8430724,
+    "seen": 1797234702.9596324,
+    "ast_hash": "b4af8a4131b1638690a537c88c85c508",
     "semantic_hash": ""
   },
   "autopilot.py": {
-    "mtime": 1797228948.3282666,
-    "seen": 1797229374.0243692,
-    "ast_hash": "3db459c0eb2f94df704b07cc2c294fda",
+    "mtime": 1797234049.449389,
+    "seen": 1797234702.959599,
+    "ast_hash": "7f5ce3fdad3222360dfe1bfeb005ac54",
     "semantic_hash": ""
   },
   "setup_pipeline.py": {
-    "mtime": 1797230242.4993577,
-    "seen": 1797230387.0807848,
-    "ast_hash": "faa4db463f1c8f0579e11f3d68f6e487",
+    "mtime": 1797234283.8346379,
+    "seen": 1797234702.9596162,
+    "ast_hash": "30a5f388a017ca3cd1875aab37fd8952",
     "semantic_hash": ""
   },
   "subtitle_pipeline.py": {
@@ -72,27 +72,75 @@
     "semantic_hash": ""
   },
   "test_vastai_episode.py": {
-    "mtime": 1797223295.0967636,
-    "seen": 1797223551.620914,
-    "ast_hash": "c6768eb90cf6da659e3b71b5ff80852d",
+    "mtime": 1797234620.0767598,
+    "seen": 1797234702.959629,
+    "ast_hash": "c3097089918831da5c96b1cc0873f890",
     "semantic_hash": ""
   },
   "settings.py": {
-    "mtime": 1797230310.0701916,
-    "seen": 1797230387.0807824,
-    "ast_hash": "2948bccbeb3486731c52d320d31abf8f",
+    "mtime": 1797234005.8660781,
+    "seen": 1797234702.9596148,
+    "ast_hash": "d25e4165cd827af1aedd08a8ea381d84",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797230347.5145767,
-    "seen": 1797230387.0808034,
-    "ast_hash": "7429ea91c5daecc1809346fa5524dce9",
+    "mtime": 1797235946.4000628,
+    "seen": 1797235966.168208,
+    "ast_hash": "7430a11567c309f5383efb50bf194b5b",
     "semantic_hash": ""
   },
   "storage.py": {
     "mtime": 1797228843.6165628,
     "seen": 1797229374.024384,
     "ast_hash": "0624f3783789bad146cbc3a15a602235",
+    "semantic_hash": ""
+  },
+  ".github/workflows/docker-build.yml": {
+    "mtime": 1797235786.81512,
+    "seen": 1797235966.1681561,
+    "ast_hash": "2224835eca7da3e5b847b27afd4e68c5",
+    "semantic_hash": ""
+  },
+  "docker/verify_modules.py": {
+    "mtime": 1797235469.2373955,
+    "seen": 1797235966.1681774,
+    "ast_hash": "257875baba81ee31420cc3f448281b23",
+    "semantic_hash": ""
+  },
+  "comfy_client.py": {
+    "mtime": 1797233871.2888157,
+    "seen": 1797234702.9596024,
+    "ast_hash": "25845947494a3ea6eee5d94288fc6dc6",
+    "semantic_hash": ""
+  },
+  "comfy_workflow.py": {
+    "mtime": 1797233827.0001662,
+    "seen": 1797234702.9596043,
+    "ast_hash": "9907d407da8564e3a4f154fb6680e8dd",
+    "semantic_hash": ""
+  },
+  "docker/verify_models.py": {
+    "mtime": 1797235664.6836393,
+    "seen": 1797235966.1681762,
+    "ast_hash": "0aedf790d06122ace1b10a5adefedc9f",
+    "semantic_hash": ""
+  },
+  "test_comfy_pipeline.py": {
+    "mtime": 1797234146.66309,
+    "seen": 1797234702.9596243,
+    "ast_hash": "30d02f958981c34b989161e6178d89a8",
+    "semantic_hash": ""
+  },
+  "docker/download_models.py": {
+    "mtime": 1797235518.1045847,
+    "seen": 1797235966.1681728,
+    "ast_hash": "2a4ea25c17468938e3c7837f6a0b2b7b",
+    "semantic_hash": ""
+  },
+  "docker/prepare_comfy_requirements.py": {
+    "mtime": 1797235404.915452,
+    "seen": 1797235966.1681743,
+    "ast_hash": "df036effdfb3b6d6efce6ed1c061e2c6",
     "semantic_hash": ""
   }
 }

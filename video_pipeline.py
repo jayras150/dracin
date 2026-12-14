@@ -1,15 +1,30 @@
-"""Video stage: shot manifest, Wan2.2 CLI runner, FFmpeg normalization/assembly."""
+"""Video stage: shot manifest, ComfyUI GGUF runner, FFmpeg normalization/assembly."""
 from __future__ import annotations
 
-import shutil
 import subprocess
 import tempfile
 import time
 from pathlib import Path
 from typing import Any
 
+from comfy_client import generate as comfy_generate
+from comfy_client import upload_image
+from comfy_workflow import build_workflow
+
 FFMPEG_TIMEOUT = 600
 WAN_TIMEOUT = 3600
+
+
+def _run(command: list[str], timeout: int, label: str) -> subprocess.CompletedProcess:
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError as exc:
+        raise RuntimeError(f"{label}: binary tidak ditemukan ({command[0]}). Pastikan FFmpeg ada di PATH.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"{label}: timeout setelah {timeout}s") from exc
+    if result.returncode:
+        raise RuntimeError(f"{label} gagal: {result.stderr[-1000:]}")
+    return result
 
 
 def _run(command: list[str], timeout: int, label: str) -> subprocess.CompletedProcess:
@@ -48,23 +63,20 @@ def build_shot_manifest(episode: dict[str, Any], output_dir: str | Path = "outpu
 
 def generate_shot_clip(
     shot: dict[str, Any],
-    wan_repo: str | Path,
-    ckpt_dir: str | Path,
-    size: str = "1280*704",
-    python_bin: str = "python",
-    offload_model: bool = True,
-    t5_cpu: bool = True,
+    comfy_url: str = "http://127.0.0.1:8188",
+    width: int = 1280,
+    height: int = 704,
+    fps: int = 24,
     timeout: int = WAN_TIMEOUT,
     retries: int = 2,
     resume: bool = True,
+    unet_name: str = "Wan2.2-TI2V-5B-Q8_0.gguf",
+    clip_name: str = "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+    vae_name: str = "wan2.2_vae.safetensors",
+    use_gguf: bool = True,
+    on_progress=None,
 ) -> Path:
-    """Jalankan generate.py Wan2.2 untuk satu shot, dengan checkpoint dan retry."""
-    repo = Path(wan_repo)
-    script = repo / "generate.py"
-    if not script.is_file():
-        raise FileNotFoundError(f"generate.py tidak ditemukan di {repo}. Clone https://github.com/Wan-Video/Wan2.2")
-    if not Path(ckpt_dir).is_dir():
-        raise FileNotFoundError(f"ckpt_dir tidak ditemukan: {ckpt_dir}")
+    """Generate satu shot lewat ComfyUI (GGUF), dengan checkpoint dan retry."""
     if shot["frame_num"] % 4 != 1:
         raise ValueError(f"frame_num harus 4n+1 (17/33/49/81/121), dapat {shot['frame_num']}")
 
@@ -78,49 +90,65 @@ def generate_shot_clip(
         except RuntimeError:
             target.unlink()
 
-    command = [python_bin, str(script), "--task", "ti2v-5B", "--size", size, "--ckpt_dir", str(ckpt_dir),
-               "--frame_num", str(shot["frame_num"]), "--sample_steps", str(shot["sample_steps"]),
-               "--sample_guide_scale", str(shot["guidance_scale"]), "--prompt", shot["prompt"],
-               "--save_file", str(target)]
+    image_name = None
     image = shot.get("reference_image")
     if image:
         if not Path(image).is_file():
             raise FileNotFoundError(f"reference image missing: {image}")
-        command += ["--image", str(image)]
-    if shot.get("seed") is not None:
-        command += ["--base_seed", str(int(shot["seed"]))]
-    command += ["--offload_model", str(offload_model), "--convert_model_dtype"]
-    if t5_cpu:
-        command += ["--t5_cpu"]
+        image_name = upload_image(comfy_url, image)
+
+    workflow = build_workflow(
+        prompt=shot["prompt"],
+        negative_prompt=shot.get("negative_prompt", ""),
+        image_name=image_name,
+        width=width,
+        height=height,
+        frames=int(shot["frame_num"]),
+        fps=fps,
+        steps=int(shot["sample_steps"]),
+        cfg=float(shot["guidance_scale"]),
+        seed=int(shot.get("seed") or 0),
+        unet_name=unet_name,
+        clip_name=clip_name,
+        vae_name=vae_name,
+        filename_prefix=f"dracin/shot_{shot['shot']:03d}",
+        use_gguf=use_gguf,
+    )
 
     last: Exception | None = None
     for attempt in range(max(1, retries + 1)):
         try:
-            _run(command, timeout, f"Wan shot {shot['shot']}")
-            if not target.is_file():
-                # generate.py versi lain mengabaikan --save_file
-                candidates = sorted(repo.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
-                if not candidates:
-                    raise RuntimeError("Wan selesai tanpa menghasilkan file .mp4")
-                shutil.move(str(candidates[0]), target)
+            comfy_generate(comfy_url, workflow, target, timeout=timeout, on_progress=on_progress)
             probe(target)
             return target
         except (RuntimeError, FileNotFoundError) as exc:
             last = exc
             if attempt < retries:
+                if on_progress:
+                    on_progress(f"shot {shot['shot']} gagal, coba lagi: {str(exc)[:120]}")
                 time.sleep(min(60, 5 * 2 ** attempt))
-    raise RuntimeError(f"Wan shot {shot['shot']} gagal setelah {retries + 1} percobaan: {last}") from last
+    raise RuntimeError(f"shot {shot['shot']} gagal setelah {retries + 1} percobaan: {last}") from last
 
 
 def generate_episode_clips(
     manifest: dict[str, Any],
-    wan_repo: str | Path,
-    ckpt_dir: str | Path,
-    size: str = "1280*704",
-    python_bin: str = "python",
+    comfy_url: str = "http://127.0.0.1:8188",
+    width: int = 1280,
+    height: int = 704,
+    fps: int = 24,
     timeout: int = WAN_TIMEOUT,
+    unet_name: str = "Wan2.2-TI2V-5B-Q8_0.gguf",
+    clip_name: str = "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+    vae_name: str = "wan2.2_vae.safetensors",
+    use_gguf: bool = True,
+    on_progress=None,
 ) -> list[Path]:
-    return [generate_shot_clip(shot, wan_repo, ckpt_dir, size, python_bin, timeout=timeout) for shot in manifest["shots"]]
+    return [
+        generate_shot_clip(shot, comfy_url, width, height, fps, timeout=timeout,
+                           unet_name=unet_name, clip_name=clip_name, vae_name=vae_name,
+                           use_gguf=use_gguf, on_progress=on_progress)
+        for shot in manifest["shots"]
+    ]
 
 
 def probe(path: str | Path) -> dict[str, Any]:

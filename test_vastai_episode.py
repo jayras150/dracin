@@ -18,7 +18,7 @@ from pathlib import Path
 
 from autopilot import run_story_serial, run_video_serial
 from settings import llm_config, wan_config
-from setup_pipeline import check_environment, detect_paths
+from setup_pipeline import check_environment
 
 
 def main() -> int:
@@ -39,11 +39,11 @@ def main() -> int:
     for k, v in env.items():
         print(f"  {k}: {v}")
     print(f"  LLM model: {llm['model']} | endpoint: {llm['endpoint_url']}")
-    print(f"  Wan repo: {wan['wan_repo']} | ckpt: {wan['ckpt_dir']}")
+    print(f"  ComfyUI: {wan['comfy_url']} | unet: {wan['unet_name']}")
 
-    paths = detect_paths()
-    if not paths["repo_ready"] or not paths["ckpt_ready"]:
-        print("Repo atau checkpoint belum siap; jalankan tombol Setup lengkap.", file=sys.stderr)
+    env_info = check_environment()
+    if not env_info["comfy_ready"]:
+        print("ComfyUI atau model belum siap; jalankan setup_comfy() dulu.", file=sys.stderr)
         return 3
 
     started = time.time()
@@ -58,9 +58,7 @@ def main() -> int:
 
     print("\n=== video: episode 1 ===")
     results = run_video_serial(
-        wan_repo=wan["wan_repo"],
-        ckpt_dir=wan["ckpt_dir"],
-        size=wan["size"],
+        comfy_url=wan["comfy_url"],
         episodes=[1],
         subtitles=True,
         on_progress=lambda m: print(" ", m),

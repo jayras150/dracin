@@ -1,0 +1,21 @@
+# kredensial: JANGAN pernah masuk image
+.env
+.env.*
+!.env.example
+
+# artefak besar / lokal
+outputs/
+assets/
+Wan2.2/
+Wan2.2-TI2V-5B/
+model_sizes.txt
+
+# cache dan tooling
+__pycache__/
+*.pyc
+graphify-out/
+.git/
+.github/
+*.ass
+*.mp4
+*.ipynb_checkpoints/

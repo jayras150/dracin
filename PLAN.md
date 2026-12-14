@@ -93,6 +93,37 @@
 - [x] `missing_modules`: verifikasi `torch`, `diffusers`, `transformers`, `einops`, `ftfy` sebelum setup dinyatakan selesai.
 - [x] Notebook: cell setup memakai `CUDA_VERSION`, cell environment melaporkan status torch/diffusers/flash_attn.
 
+## Docker image (selesai)
+
+- [x] `Dockerfile`: base `pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime`, FFmpeg, repo Wan2.2, deps disaring.
+- [x] `.github/workflows/docker-build.yml`: pembersihan disk, buildx, push Docker Hub via `DOCKER_PAT`.
+- [x] `.dockerignore`: `.env` dan artefak besar tidak masuk image.
+- [x] `docker/prepare_requirements.py` dan `docker/verify_modules.py`.
+- [x] Mode `bake_model` opsional (berisiko kehabisan disk di runner gratis).
+
+## Ganti ke ComfyUI + GGUF Q8_0 (selesai)
+
+- [x] `comfy_workflow.py`: workflow API-format untuk Wan2.2 TI2V-5B GGUF.
+- [x] `comfy_client.py`: upload gambar, queue, tunggu, ambil video.
+- [x] `video_pipeline.py`: runner diganti dari `generate.py` ke ComfyUI.
+- [x] `settings.py`: `wan_config` memakai COMFY_URL dan nama file model GGUF.
+- [x] `setup_pipeline.py`: clone ComfyUI + node GGUF, unduh 3 file model.
+- [x] `autopilot.run_video_serial`: parameter `comfy_url`.
+- [x] Dockerfile: ComfyUI + GGUF, model dibake (total ±12,6 GB).
+- [x] `docker/verify_models.py`: cek 3 file model saat build.
+- [x] Notebook dibangun ulang dengan panel video ComfyUI.
+
+## Audit kesiapan Vast.ai (selesai)
+
+- [x] `torchvision` dipasang dari index CUDA sebelum requirements ComfyUI (cegah torch turun ke CPU).
+- [x] `docker/prepare_comfy_requirements.py` menyaring torch/torchvision dari requirements ComfyUI.
+- [x] `docker/download_models.py` memakai Python API, bukan CLI `hf` yang rapuh.
+- [x] `docker/verify_models.py` sadar mode BAKE_MODEL (tidak gagal saat mode kode-saja).
+- [x] `BAKE_MODEL` diteruskan sebagai ENV agar skrip verifikasi bisa membacanya.
+- [x] Cek `torch.version.cuda` saat build untuk memastikan torch tetap build CUDA.
+- [x] Workflow: default `bake_model=true`, tag `-code` untuk mode tanpa model.
+- [x] Hapus `docker/prepare_requirements.py` yang tidak dipakai lagi.
+
 ## Verification Log
 
 - 2026-12-13 — `python -m py_compile` + `python test_dracin_pipeline.py` + `python test_video_pipeline.py` — exit 0; self-check lulus.
@@ -125,6 +156,21 @@
 - 2026-12-13 — `filter_requirements` — exit 0; `flash_attn`, `torch`, `torchvision`, `xformers` disaring; `diffusers`, `transformers`, `einops`, `ftfy`, `imageio`, `numpy` tetap.
 - 2026-12-13 — urutan `setup_all` (mock) — exit 0; clone -> deps(cuda) -> flash_attn opsional -> download; missing module menggagalkan setup dengan pesan jelas.
 - 2026-12-13 — cell environment notebook — exit 0; melaporkan status torch/diffusers/flash_attn.
+- 2026-12-13 — workflow YAML — exit 0; 7 langkah terbaca, struktur valid.
+- 2026-12-13 — `docker/verify_modules.py` — exit 0 di dalam image (di lokal exit 1 karena diffusers belum ada, sesuai harapan).
+- 2026-12-13 — penyaringan requirements untuk image — exit 0; flash-attn, torch, torchvision, xformers disaring.
+- 2026-12-13 — ukuran model HF diverifikasi 31,9 GB; hitungan disk runner gratis ~40 GB tersedia vs ~42 GB kebutuhan (tipis).
+- 2026-12-13 — GGUF Q8_0 diverifikasi 5,03 GB; total dengan encoder + VAE = 12,6 GB, muat di runner gratis.
+- 2026-12-13 — dukungan GGUF di diffusers diperiksa: `WanTransformer3DModel` tidak punya `from_single_file`, `pipeline_wan.py` tanpa GGUF; hanya ComfyUI-GGUF yang mendukung.
+- 2026-12-13 — `comfy_workflow.build_workflow` — exit 0; loader GGUF, seed, frames 4n+1, start_image, validasi parameter.
+- 2026-12-13 — `comfy_client` dengan server tiruan — exit 0; upload, queue, wait, fetch video.
+- 2026-12-13 — `test_comfy_pipeline.py` — exit 0; workflow, client, dan integrasi video_pipeline.
+- 2026-12-13 — autopilot + ComfyUI tiruan — exit 0; 3 clip digabung, subtitle dibakar, episode MP4 dibuat.
+- 2026-12-13 — notebook dibangun ulang — exit 0; 25 cell, kedua cell UI dieksekusi, tombol Cek ComfyUI melaporkan versi dan status node GGUF.
+- 2026-12-13 — audit dependency Docker — exit 0; semua paket comfy-* ada di PyPI, node UnetLoaderGGUF terverifikasi di source ComfyUI-GGUF.
+- 2026-12-13 — penyaringan requirements ComfyUI — exit 0; torch/torchvision disaring, 9 baris sisanya tetap.
+- 2026-12-13 — `verify_models.py` dua mode — exit 0 saat BAKE_MODEL=false, exit 1 saat BAKE_MODEL=true tanpa model.
+- 2026-12-13 — workflow YAML — exit 0; default bake_model=true, tag `-code` untuk mode kode-saja.
 
 Catatan: `pnpm typecheck`/`pnpm test` tidak relevan (proyek Python-only).
 

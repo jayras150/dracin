@@ -1,22 +1,24 @@
-"""Setup otomatis environment Wan2.2 untuk JupyterLab/Vast.ai."""
+"""Setup ComfyUI + node GGUF + model Wan2.2 TI2V-5B untuk JupyterLab/Vast.ai."""
 from __future__ import annotations
 
+import importlib.util
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-WAN_REPO_URL = "https://github.com/Wan-Video/Wan2.2"
-WAN_MODEL_ID = "Wan-AI/Wan2.2-TI2V-5B"
+COMFY_REPO_URL = "https://github.com/comfyanonymous/ComfyUI"
+GGUF_NODE_URL = "https://github.com/city96/ComfyUI-GGUF"
 SETUP_TIMEOUT = 7200
-MODEL_MARKERS = ("config.json", "model_index.json", "diffusion_pytorch_model.safetensors")
 
-# Paket yang butuh torch saat proses build; dipasang terpisah setelah torch siap.
-TORCH_BUILD_PACKAGES = ("flash_attn", "flash-attn", "xformers", "apex", "bitsandbytes", "deepspeed")
-# Torch dipasang sendiri dengan index CUDA yang benar, jadi baris ini disaring dari requirements.
-TORCH_PROVIDED_PACKAGES = ("torch", "torchvision", "torchaudio")
-# Modul minimum yang harus bisa diimpor agar Wan2.2 bisa jalan.
-REQUIRED_MODULES = ("torch", "diffusers", "transformers", "einops", "ftfy")
+GGUF_REPO = "QuantStack/Wan2.2-TI2V-5B-GGUF"
+GGUF_FILE = "Wan2.2-TI2V-5B-Q8_0.gguf"
+TEXT_ENCODER_REPO = "Comfy-Org/Wan_2.2_ComfyUI_Repackaged"
+TEXT_ENCODER_FILE = "split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"
+VAE_REPO = "Comfy-Org/Wan_2.2_ComfyUI_Repackaged"
+VAE_FILE = "split_files/vae/wan2.2_vae.safetensors"
+
+REQUIRED_MODULES = ("torch", "gguf", "diffusers", "transformers")
 
 
 def _run(command: list[str], timeout: int = SETUP_TIMEOUT, cwd: str | Path | None = None) -> str:
@@ -38,39 +40,43 @@ def workspace_root() -> Path:
     return Path.cwd()
 
 
-def _model_ready(path: Path) -> bool:
-    if not path.is_dir():
-        return False
-    if any((path / marker).is_file() for marker in MODEL_MARKERS):
-        return True
-    return any(path.glob("*.safetensors")) or any(path.glob("*.pth"))
+def _comfy_dir() -> Path:
+    import os
+    override = os.environ.get("COMFY_DIR")
+    if override:
+        return Path(override)
+    for candidate in ("/opt/ComfyUI", str(workspace_root() / "ComfyUI")):
+        if (Path(candidate) / "main.py").is_file():
+            return Path(candidate)
+    return Path("/opt/ComfyUI")
 
 
-def detect_paths(root: str | Path | None = None) -> dict:
-    """Tebak lokasi repo dan checkpoint tanpa input manual."""
-    base = Path(root) if root else workspace_root()
-    repo = next((p for p in (base / "Wan2.2", Path.cwd() / "Wan2.2") if (p / "generate.py").is_file()), None)
-    ckpt = next((p for p in (base / "Wan2.2-TI2V-5B", Path.cwd() / "Wan2.2-TI2V-5B") if _model_ready(p)), None)
-    return {
-        "repo": str(repo or base / "Wan2.2"),
-        "ckpt": str(ckpt or base / "Wan2.2-TI2V-5B"),
-        "repo_ready": repo is not None,
-        "ckpt_ready": ckpt is not None,
-    }
+def _model_ready(comfy: Path) -> bool:
+    checks = (
+        comfy / "models" / "unet" / GGUF_FILE,
+        comfy / "models" / "text_encoders" / Path(TEXT_ENCODER_FILE).name,
+        comfy / "models" / "vae" / Path(VAE_FILE).name,
+    )
+    return all(path.is_file() and path.stat().st_size > 0 for path in checks)
 
 
 def check_environment() -> dict:
-    """Status environment untuk ditampilkan di UI."""
-    paths = detect_paths()
+    """Status environment untuk UI."""
+    comfy = _comfy_dir()
+    ready = (comfy / "main.py").is_file()
+    gguf_node = (comfy / "custom_nodes" / "ComfyUI-GGUF").is_dir()
+    models = _model_ready(comfy)
     info = {
         "python": sys.version.split()[0],
         "ffmpeg": shutil.which("ffmpeg") or "TIDAK ADA",
         "ffprobe": shutil.which("ffprobe") or "TIDAK ADA",
         "git": shutil.which("git") or "TIDAK ADA",
-        "repo": paths["repo"] if paths["repo_ready"] else "belum ada",
-        "ckpt": paths["ckpt"] if paths["ckpt_ready"] else "belum ada",
+        "comfy": f"{comfy} ({'siap' if ready else 'belum ada'})",
+        "gguf_node": "ada" if gguf_node else "belum ada",
+        "models": "lengkap" if models else "belum lengkap",
         "gpu": "tidak terdeteksi",
     }
+    info["comfy_ready"] = ready and gguf_node and models
     if shutil.which("nvidia-smi"):
         try:
             info["gpu"] = _run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"], timeout=60).strip()
@@ -79,126 +85,92 @@ def check_environment() -> dict:
     return info
 
 
-def clone_wan_repo(target: str | Path) -> Path:
-    target = Path(target)
-    if (target / "generate.py").is_file():
-        return target
-    if shutil.which("git") is None:
-        raise RuntimeError("git tidak tersedia. Install git dulu.")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    _run(["git", "clone", "--depth", "1", WAN_REPO_URL, str(target)])
-    if not (target / "generate.py").is_file():
-        raise RuntimeError(f"clone selesai tapi generate.py tidak ada di {target}")
+def clone_comfy(target: str | Path = None) -> Path:
+    """Clone ComfyUI dan node ComfyUI-GGUF."""
+    target = Path(target) if target else _comfy_dir()
+    if not (target / "main.py").is_file():
+        if shutil.which("git") is None:
+            raise RuntimeError("git tidak tersedia. Install git dulu.")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        _run(["git", "clone", "--depth", "1", COMFY_REPO_URL, str(target)])
+    node = target / "custom_nodes" / "ComfyUI-GGUF"
+    if not node.is_dir():
+        node.parent.mkdir(parents=True, exist_ok=True)
+        _run(["git", "clone", "--depth", "1", GGUF_NODE_URL, str(node)])
+    if not (target / "main.py").is_file():
+        raise RuntimeError(f"clone selesai tapi main.py tidak ada di {target}")
     return target
 
 
-def _package_name(line: str) -> str:
-    """Ambil nama paket dari satu baris requirements (tanpa versi, marker, atau komentar)."""
-    value = line.split("#", 1)[0].strip()
-    for separator in ("==", ">=", "<=", "~=", "!=", ">", "<", "[", ";", " "):
-        value = value.split(separator, 1)[0]
-    return value.strip().lower().replace("_", "-")
-
-
-def filter_requirements(requirements: str | Path, output: str | Path) -> dict:
-    """Buang paket berat yang harus dipasang khusus, tulis requirements bersih."""
-    source = Path(requirements)
-    lines = source.read_text(encoding="utf-8").splitlines()
-    kept, skipped = [], []
-    for line in lines:
-        name = _package_name(line)
-        if name and name in {p.replace("_", "-") for p in TORCH_BUILD_PACKAGES + TORCH_PROVIDED_PACKAGES}:
-            skipped.append(name)
-            continue
-        kept.append(line)
-    target = Path(output)
-    target.write_text("\n".join(kept) + "\n", encoding="utf-8")
-    return {"kept": len(kept), "skipped": sorted(set(skipped))}
-
-
-def install_torch(cuda: str = "cu124", on_step=None) -> str:
-    """Pasang torch dengan index CUDA yang benar sebelum paket lain dibangun."""
-    if on_step:
-        on_step(f"install torch ({cuda})")
-    return _run([sys.executable, "-m", "pip", "install", "-q",
-                 "--index-url", f"https://download.pytorch.org/whl/{cuda}", "torch", "torchvision"])
-
-
-def install_wan_deps(repo: str | Path, cuda: str = "cu124", on_step=None) -> dict:
-    """Pasang dependency Wan2.2 dengan urutan yang benar: torch dulu, lalu sisanya."""
-    repo = Path(repo)
-    requirements = repo / "requirements.txt"
+def install_comfy_deps(comfy: str | Path, on_step=None) -> None:
+    """Install dependency ComfyUI dan node GGUF."""
+    comfy = Path(comfy)
+    requirements = comfy / "requirements.txt"
     if not requirements.is_file():
-        raise RuntimeError(f"requirements.txt tidak ada di {repo}")
-
-    filtered = repo / "requirements.dracin.txt"
-    info = filter_requirements(requirements, filtered)
+        raise RuntimeError(f"requirements.txt tidak ada di {comfy}")
     if on_step:
-        on_step(f"requirements disaring, dilewati: {', '.join(info['skipped']) or 'tidak ada'}")
-
-    install_torch(cuda, on_step)
-    _run([sys.executable, "-m", "pip", "install", "-q", "-r", str(filtered)])
-    info["missing"] = missing_modules()
-    return info
-
-
-def install_flash_attn(on_step=None) -> str:
-    """Coba pasang flash_attn; gagal tidak fatal karena Wan2.2 jalan tanpa itu."""
-    if on_step:
-        on_step("coba install flash_attn (opsional)")
-    try:
-        return _run([sys.executable, "-m", "pip", "install", "-q", "flash_attn",
-                     "--no-build-isolation"])
-    except RuntimeError as exc:
+        on_step("install dependency ComfyUI")
+    _run([sys.executable, "-m", "pip", "install", "-q", "-r", str(requirements)])
+    node_req = comfy / "custom_nodes" / "ComfyUI-GGUF" / "requirements.txt"
+    if node_req.is_file():
         if on_step:
-            on_step(f"flash_attn dilewati: {str(exc)[:200]}")
-        return ""
+            on_step("install dependency ComfyUI-GGUF")
+        _run([sys.executable, "-m", "pip", "install", "-q", "-r", str(node_req)])
+
+
+def download_models(comfy: str | Path, on_step=None) -> dict:
+    """Unduh tiga file model ke folder ComfyUI yang benar."""
+    comfy = Path(comfy)
+    try:
+        from huggingface_hub import hf_hub_download
+    except ImportError:
+        _run([sys.executable, "-m", "pip", "install", "-q", "huggingface_hub"])
+        from huggingface_hub import hf_hub_download
+
+    targets = [
+        ("unet", GGUF_REPO, GGUF_FILE, Path(GGUF_FILE).name),
+        ("text_encoders", TEXT_ENCODER_REPO, TEXT_ENCODER_FILE, Path(TEXT_ENCODER_FILE).name),
+        ("vae", VAE_REPO, VAE_FILE, Path(VAE_FILE).name),
+    ]
+    result = {}
+    for folder, repo, filename, local_name in targets:
+        destination = comfy / "models" / folder / local_name
+        if destination.is_file() and destination.stat().st_size > 0:
+            if on_step:
+                on_step(f"{folder}/{local_name} sudah ada, dilewati")
+            result[folder] = str(destination)
+            continue
+        if on_step:
+            on_step(f"unduh {repo} :: {filename}")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        path = hf_hub_download(repo_id=repo, filename=filename, local_dir=str(comfy / "models" / folder))
+        downloaded = Path(path)
+        if downloaded != destination:
+            shutil.move(str(downloaded), destination)
+        result[folder] = str(destination)
+    return result
 
 
 def missing_modules() -> list[str]:
-    """Modul wajib yang belum bisa diimpor di environment ini."""
-    import importlib.util
     return [name for name in REQUIRED_MODULES if importlib.util.find_spec(name) is None]
 
 
-def download_wan_model(target: str | Path, model_id: str = WAN_MODEL_ID) -> Path:
-    target = Path(target)
-    if _model_ready(target):
-        return target
-    target.mkdir(parents=True, exist_ok=True)
-    try:
-        from huggingface_hub import snapshot_download
-    except ImportError:
-        _run([sys.executable, "-m", "pip", "install", "-q", "huggingface_hub"])
-        from huggingface_hub import snapshot_download
-    snapshot_download(repo_id=model_id, local_dir=str(target))
-    if not _model_ready(target):
-        raise RuntimeError(f"download selesai tapi checkpoint tidak terdeteksi di {target}")
-    return target
-
-
-def setup_all(root: str | Path | None = None, cuda: str = "cu124", on_step=None) -> dict:
-    """Jalankan seluruh setup berurutan; dipakai tombol 'Setup lengkap'."""
-    base = Path(root) if root else workspace_root()
-    repo = base / "Wan2.2"
-
+def setup_comfy(root: str | Path | None = None, on_step=None) -> dict:
+    """Clone, install dependency, dan unduh model."""
+    target = Path(root) if root else _comfy_dir()
     if on_step:
-        on_step("clone repo Wan2.2")
-    clone_wan_repo(repo)
-
-    deps = install_wan_deps(repo, cuda, on_step)
-    install_flash_attn(on_step)
-
-    if on_step:
-        on_step("download model")
-    download_wan_model(base / "Wan2.2-TI2V-5B")
+        on_step("siapkan ComfyUI + node GGUF")
+    comfy = clone_comfy(target)
+    install_comfy_deps(comfy, on_step)
+    download_models(comfy, on_step)
 
     missing = missing_modules()
     if missing:
         raise RuntimeError(f"dependency belum lengkap: {', '.join(missing)}")
     if on_step:
-        on_step("setup selesai, semua modul wajib tersedia")
+        on_step("setup selesai")
+    return {"comfy_dir": str(comfy), "models": _model_ready(comfy)}
 
-    paths = detect_paths(base)
-    paths["deps"] = deps
-    return paths
+
+# kompatibilitas nama lama
+setup_all = setup_comfy
