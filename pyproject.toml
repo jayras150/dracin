@@ -1,0 +1,35 @@
+[project]
+name = "dracin"
+version = "1.0.0"
+description = "Pipeline dracin 100+ episode: cerita, video Wan2.2 GGUF, subtitle, S3"
+requires-python = ">=3.10"
+dependencies = [
+    "gradio>=4.0",
+    "ipywidgets",
+    "python-dotenv",
+    "boto3",
+    "huggingface_hub",
+]
+
+[project.scripts]
+dracin = "cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = [
+    "cli",
+    "app_gradio",
+    "ui_server",
+    "settings",
+    "dracin_pipeline",
+    "autopilot",
+    "setup_pipeline",
+    "video_pipeline",
+    "subtitle_pipeline",
+    "storage",
+    "comfy_client",
+    "comfy_workflow",
+]

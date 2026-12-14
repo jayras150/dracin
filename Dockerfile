@@ -19,9 +19,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     COMFY_DIR=${COMFY_DIR} \
     BAKE_MODEL=${BAKE_MODEL}
 
-# 1. FFmpeg + git
+# 1. FFmpeg + git + nano (untuk edit .env di terminal)
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg git ca-certificates \
+ && apt-get install -y --no-install-recommends ffmpeg git ca-certificates nano \
  && rm -rf /var/lib/apt/lists/*
 
 # 2. ComfyUI + node ComfyUI-GGUF, tanpa .git
@@ -41,8 +41,8 @@ RUN python /tmp/prepare_comfy_requirements.py "${COMFY_DIR}/requirements.txt" /t
  && rm -f /tmp/comfy-req.txt \
  && pip install -r "${COMFY_DIR}/custom_nodes/ComfyUI-GGUF/requirements.txt"
 
-# 5. Dependency aplikasi
-RUN pip install jupyterlab ipywidgets python-dotenv boto3 huggingface_hub hf_transfer
+# 5. Dependency aplikasi (gradio untuk UI, jupyterlab sebagai alternatif)
+RUN pip install jupyterlab ipywidgets python-dotenv boto3 huggingface_hub hf_transfer gradio
 
 # 6. Model (default dibake; ~12,6 GB sehingga muat di runner gratis).
 #    Unduh lewat Python API, bukan CLI, agar tidak bergantung pada entry point `hf`.
@@ -65,7 +65,11 @@ RUN python /tmp/verify_modules.py \
  && python /tmp/verify_models.py \
  && python -c "import torch; assert torch.version.cuda, 'torch bukan build CUDA'; print('torch', torch.__version__, 'cuda', torch.version.cuda)"
 
-EXPOSE 8188 8888
+# 9. Perintah `dracin` supaya UI bisa dijalankan dari mana saja
+RUN printf '#!/usr/bin/env bash\ncd /workspace/dracin\nexec python -u cli.py "$@"\n' > /usr/local/bin/dracin \
+ && chmod +x /usr/local/bin/dracin
 
-# Vast.ai biasanya memasang server sendiri; ini default agar container tetap berguna
-CMD ["bash", "-lc", "python /opt/ComfyUI/main.py --listen 0.0.0.0 --port 8188 & jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root --ServerApp.token= --ServerApp.password= --ServerApp.root_dir=/workspace/dracin"]
+EXPOSE 7860 8188 8888
+
+# Satu perintah menjalankan ComfyUI + UI Gradio
+CMD ["bash", "-lc", "dracin"]

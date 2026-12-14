@@ -104,7 +104,82 @@ Catatan:
 
 ---
 
-## 3. Menjalankan lewat notebook (cara utama)
+## 3. Menjalankan dengan satu perintah (cara utama)
+
+```bash
+dracin
+```
+
+Satu perintah ini menjalankan semuanya:
+
+1. Membuat `.env` dari `.env.example` kalau belum ada
+2. Menjalankan ComfyUI di background (port 8188) dan menunggu sampai siap
+3. Menjalankan UI Gradio (port 7860)
+4. Menampilkan URL yang bisa dibuka dari browser Anda
+
+Contoh keluaran:
+
+```text
+[dracin] .env ditemukan: /workspace/dracin/.env
+[dracin] ComfyUI dijalankan (pid 1234), menunggu siap...
+[dracin] ComfyUI siap di http://127.0.0.1:8188
+[dracin] UI akan tersedia di: http://<ip-instance>:7860
+[dracin] tekan Ctrl+C untuk berhenti
+```
+
+Buka URL itu di browser, seluruh pipeline siap dipakai lewat tombol.
+
+### Opsi
+
+```bash
+dracin --port 7860          # ganti port UI
+dracin --comfy-port 8188    # ganti port ComfyUI
+dracin --no-comfy           # ComfyUI sudah jalan sendiri
+dracin --setup              # setup ComfyUI + model dulu, lalu jalankan
+dracin --share              # pakai link publik Gradio
+```
+
+Di dalam image Docker, perintah `dracin` sudah tersedia di `PATH`. Di luar image:
+
+```bash
+./dracin
+# atau
+python cli.py
+```
+
+### Panel UI
+
+| Tab | Isi |
+|---|---|
+| Setup | Cek environment, Cek ComfyUI, Cek S3, Setup lengkap |
+| Kredensial | Upload `.env` dari komputer lokal, baca, muat |
+| Cerita | Form cerita, karakter JSON, simpan config, generate alur |
+| Video | URL ComfyUI, nama model, generate clip, gabung, upload S3 |
+
+Setiap tombol menampilkan status hasil dan menulis log ber-timestamp di panel kanan.
+
+### Upload `.env` dari komputer lokal
+
+Di tab **Kredensial**:
+
+1. Klik kotak **File .env** dan pilih file dari komputer Anda
+2. Klik **Upload dan pasang .env**
+3. File ditulis ke instance, `.env` lama dicadangkan sebagai `.env.bak`
+4. Klik **Muat kredensial** untuk memakainya tanpa restart
+
+Tombol **Baca .env** menampilkan isinya, tapi nilai yang mengandung `KEY`, `SECRET`, `TOKEN`, atau `PAT` disamarkan.
+
+### Editor nano
+
+Image sudah menyertakan `nano` kalau Anda lebih suka mengedit langsung:
+
+```bash
+nano /workspace/dracin/.env
+```
+
+---
+
+## 4. Menjalankan lewat notebook (alternatif)
 
 Buka `dracin_pipeline.ipynb` di JupyterLab, lalu jalankan cell dari atas ke bawah.
 
@@ -127,7 +202,7 @@ Cell 2 hanya perlu dijalankan sekali. Cell 4 sampai 6 opsional, kalau ingin lewa
 
 ---
 
-## 4. Menggunakan UI di notebook
+## 5. Menggunakan UI di notebook
 
 Setelah cell 3a dan 3b dijalankan, UI muncul dengan tiga bagian:
 
@@ -270,7 +345,7 @@ outputs/episode_001_sub.ass
 
 ---
 
-## 5. Menjalankan lewat CLI
+## 6. Menjalankan lewat CLI
 
 ### Uji satu episode end-to-end di Vast.ai
 
@@ -302,7 +377,7 @@ python dracin_pipeline.py
 
 ---
 
-## 6. Pemakaian sebagai library
+## 7. Pemakaian sebagai library
 
 ### Cerita otomatis
 
@@ -357,7 +432,7 @@ record_video_output("story_state.json", state, 1, episode)
 
 ---
 
-## 7. Struktur file
+## 8. Struktur file
 
 ### Kode pipeline
 
@@ -373,6 +448,9 @@ record_video_output("story_state.json", state, 1, episode)
 | `video_pipeline.py` | shot manifest, runner ComfyUI, FFmpeg |
 | `subtitle_pipeline.py` | ASS dari dialog beat, burn ke video |
 | `storage.py` | upload hasil video ke S3-compatible |
+| `cli.py` | entry point perintah `dracin` |
+| `app_gradio.py` | UI Gradio dengan status tiap tombol |
+| `ui_server.py` | deteksi URL publik dan jalankan Gradio |
 | `test_vastai_episode.py` | uji 1 episode end-to-end lewat CLI |
 | `Dockerfile` | image untuk Vast.ai |
 | `docker/` | skrip bantu saat build image |
@@ -390,7 +468,7 @@ record_video_output("story_state.json", state, 1, episode)
 
 ---
 
-## 8. Struktur `story_state.json`
+## 9. Struktur `story_state.json`
 
 ```json
 {
@@ -426,7 +504,7 @@ Kunci penting:
 
 ---
 
-## 9. Aturan yang ditegakkan otomatis
+## 10. Aturan yang ditegakkan otomatis
 
 ### Batas chunking
 
@@ -476,7 +554,7 @@ Episode yang gagal validasi **ditolak** dan tidak masuk state.
 
 ---
 
-## 10. Model video: Wan2.2 TI2V-5B GGUF
+## 11. Model video: Wan2.2 TI2V-5B GGUF
 
 Model video memakai GGUF dari `QuantStack/Wan2.2-TI2V-5B-GGUF` (kuantisasi Q8_0).
 
@@ -533,7 +611,7 @@ Set `WAN_USE_GGUF=false` kalau memakai safetensors biasa dari Comfy-Org (`wan2.2
 
 ---
 
-## 11. Penyimpanan S3 (opsional)
+## 12. Penyimpanan S3 (opsional)
 
 Hasil video per episode bisa langsung diunggah ke S3-compatible storage begitu episode selesai digabung.
 
@@ -590,7 +668,7 @@ S3_PREFIX=series-pertama
 
 ---
 
-## 12. Docker image (untuk Vast.ai)
+## 13. Docker image (untuk Vast.ai)
 
 Image dibangun di GitHub Actions lalu dipush ke Docker Hub, sehingga instance Vast.ai tidak perlu mengunduh dependency lagi.
 
@@ -684,7 +762,7 @@ docker run --gpus all -p 8888:8888 -v "$PWD/.env:/workspace/dracin/.env" dracin:
 
 ---
 
-## 13. Pemecahan masalah
+## 14. Pemecahan masalah
 
 ### `.env belum lengkap: endpoint_url, model, api_key`
 
@@ -752,7 +830,7 @@ Ada clip yang hilang atau korup. Hapus folder `outputs` untuk episode itu lalu g
 
 ---
 
-## 14. Catatan produksi
+## 15. Catatan produksi
 
 Sudah kuat:
 

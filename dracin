@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Entry point `dracin` tanpa install: jalankan dari folder proyek.
+# Pakai: ./dracin [--port 7860] [--setup] [--no-comfy]
+set -euo pipefail
+cd "$(dirname "$0")"
+exec python -u cli.py "$@"

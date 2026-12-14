@@ -9,6 +9,16 @@ on:
       - "setup_pipeline.py"
       - "comfy_workflow.py"
       - "comfy_client.py"
+      - "cli.py"
+      - "app_gradio.py"
+      - "ui_server.py"
+      - "dracin_pipeline.py"
+      - "autopilot.py"
+      - "video_pipeline.py"
+      - "subtitle_pipeline.py"
+      - "storage.py"
+      - "settings.py"
+      - "pyproject.toml"
       - ".github/workflows/docker-build.yml"
   workflow_dispatch:
     inputs:

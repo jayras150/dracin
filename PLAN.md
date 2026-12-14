@@ -154,6 +154,16 @@
 - [x] `episode_cursor` maju hanya untuk episode yang benar-benar ditulis.
 - [x] Test regresi ditambahkan di `test_dracin_pipeline.py`.
 
+## UI Gradio + satu perintah `dracin` (selesai)
+
+- [x] `app_gradio.py`: UI Gradio 4 tab, 17 tombol, status + log ber-timestamp tiap tombol.
+- [x] `cli.py`: perintah `dracin` menjalankan ComfyUI + UI dalam satu langkah.
+- [x] `ui_server.py`: deteksi IP publik instance (VAST_PUBLIC_IPADDR, PUBLIC_IPADDR, hostname -I).
+- [x] Upload `.env` dari komputer lokal, dengan cadangan `.env.bak` dan penyamaran kredensial.
+- [x] `pyproject.toml`: entry point `dracin` untuk pip install.
+- [x] Dockerfile: nano + gradio, perintah `dracin` di PATH, CMD menjalankan `dracin`.
+- [x] Workflow: trigger mencakup semua modul kode.
+
 ## Verification Log
 
 - 2026-12-13 — `python -m py_compile` + `python test_dracin_pipeline.py` + `python test_video_pipeline.py` — exit 0; self-check lulus.
@@ -208,6 +218,9 @@
 - 2026-12-14 — perbaikan `download_models.py` — exit 0; `test_download_models.py` lulus (file asli bukan symlink, subfolder repo, idempoten, jalur gagal).
 - 2026-12-14 — build image berhasil: run 49250212217 success 22m0s, image 15,64 GB di Docker Hub, model terverifikasi (unet 5,03 GB, encoder 6,27 GB, vae 1,31 GB), torch 2.5.1+cu124.
 - 2026-12-14 — bug `episode needs non-empty beats` direproduksi: arc_outline menimpa naskah episodes_batch. Diperbaiki, lalu diverifikasi end-to-end (3 episode, semua punya beats, `episodes_to_shots` berhasil).
+- 2026-12-14 — UI Gradio dijalankan lewat `dracin` — exit 0; HTTP 200, 78 komponen, 17 tombol terhubung, 4 tab terbaca.
+- 2026-12-14 — `test_gradio_app.py` — exit 0; handler lengkap, status+log ber-timestamp, prasyarat kosong tidak crash, JSON rusak ditolak, upload .env menyamarkan kredensial.
+- 2026-12-14 — perbaikan dari test: `do_status` dan `do_list_outputs` disamakan mengembalikan (status, log); `os` diimport di app_gradio; `show_api` dihapus dan `theme` dipindah ke `launch()` untuk Gradio 6.
 
 Catatan: `pnpm typecheck`/`pnpm test` tidak relevan (proyek Python-only).
 
