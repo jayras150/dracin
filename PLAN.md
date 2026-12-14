@@ -133,6 +133,14 @@
 - [x] `DOCKER_PAT` tidak dipakai lagi.
 - [x] README diperbarui, termasuk cara pull dari ghcr.io di Vast.ai.
 
+## Kembali ke Docker Hub dengan username benar (selesai)
+
+- [x] Username Docker Hub `sujinwo555` dipakai (bukan `github.repository_owner`).
+- [x] Username di `env.DOCKER_USERNAME`, bukan secret karena bukan rahasia.
+- [x] `DOCKER_PAT` tetap sebagai password (PAT saja cukup, tidak perlu password akun).
+- [x] Permission `packages: write` dihapus (tidak perlu untuk Docker Hub).
+- [x] README dikembalikan ke Docker Hub.
+
 ## Verification Log
 
 - 2026-12-13 — `python -m py_compile` + `python test_dracin_pipeline.py` + `python test_video_pipeline.py` — exit 0; self-check lulus.
@@ -182,6 +190,7 @@
 - 2026-12-13 — workflow YAML — exit 0; default bake_model=true, tag `-code` untuk mode kode-saja.
 - 2026-12-14 — login Docker Hub gagal: `jayras150` tidak ada di Docker Hub (HTTP 404), jadi `github.repository_owner` bukan username Docker Hub.
 - 2026-12-14 — workflow diganti ke ghcr.io — exit 0; YAML valid, permission packages:write, tanpa rujukan DOCKER_PAT.
+- 2026-12-14 — dikembalikan ke Docker Hub — exit 0; username `sujinwo555` dari env, password tetap `secrets.DOCKER_PAT`.
 
 Catatan: `pnpm typecheck`/`pnpm test` tidak relevan (proyek Python-only).
 
