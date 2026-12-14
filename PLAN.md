@@ -124,6 +124,15 @@
 - [x] Workflow: default `bake_model=true`, tag `-code` untuk mode tanpa model.
 - [x] Hapus `docker/prepare_requirements.py` yang tidak dipakai lagi.
 
+## Ganti registry ke ghcr.io (selesai)
+
+- [x] Login pakai `GITHUB_TOKEN` + `github.actor` ke `ghcr.io`.
+- [x] Permission `packages: write` ditambahkan.
+- [x] Tag jadi `ghcr.io/<owner>/dracin:latest` dan `:latest-code`.
+- [x] Owner di-lowercase (ghcr.io menolak huruf besar).
+- [x] `DOCKER_PAT` tidak dipakai lagi.
+- [x] README diperbarui, termasuk cara pull dari ghcr.io di Vast.ai.
+
 ## Verification Log
 
 - 2026-12-13 — `python -m py_compile` + `python test_dracin_pipeline.py` + `python test_video_pipeline.py` — exit 0; self-check lulus.
@@ -171,6 +180,8 @@
 - 2026-12-13 — penyaringan requirements ComfyUI — exit 0; torch/torchvision disaring, 9 baris sisanya tetap.
 - 2026-12-13 — `verify_models.py` dua mode — exit 0 saat BAKE_MODEL=false, exit 1 saat BAKE_MODEL=true tanpa model.
 - 2026-12-13 — workflow YAML — exit 0; default bake_model=true, tag `-code` untuk mode kode-saja.
+- 2026-12-14 — login Docker Hub gagal: `jayras150` tidak ada di Docker Hub (HTTP 404), jadi `github.repository_owner` bukan username Docker Hub.
+- 2026-12-14 — workflow diganti ke ghcr.io — exit 0; YAML valid, permission packages:write, tanpa rujukan DOCKER_PAT.
 
 Catatan: `pnpm typecheck`/`pnpm test` tidak relevan (proyek Python-only).
 

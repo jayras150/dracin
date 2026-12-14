@@ -620,13 +620,15 @@ kode aplikasi di /workspace/dracin
 
 Model **dibake secara default** karena totalnya hanya ±12,6 GB sehingga muat di runner gratis.
 
-### Secret yang dibutuhkan
+### Registry
 
-| Secret | Isi |
-|---|---|
-| `DOCKER_PAT` | Docker Hub access token |
+Image dipush ke **GitHub Container Registry (ghcr.io)** memakai `GITHUB_TOKEN` bawaan, jadi tidak ada secret tambahan yang perlu dibuat.
 
-Username Docker Hub diambil otomatis dari `github.repository_owner`. Kalau username Docker Hub Anda berbeda dari username GitHub, ubah baris `username:` di workflow.
+```text
+ghcr.io/<owner>/dracin:latest
+```
+
+`DOCKER_PAT` tidak dipakai lagi. Kalau sebelumnya sudah dibuat, boleh dihapus dari repository secrets.
 
 ### Menjalankan build
 
@@ -637,9 +639,9 @@ Manual: tab **Actions** -> **Build and push image** -> **Run workflow**.
 ### Tag yang dihasilkan
 
 ```text
-<user>/dracin:latest        <- image kode, ~8-10 GB
-<user>/dracin:latest-baked  <- dengan model, ~40 GB
-<user>/dracin:<sha7>        <- versi per commit
+ghcr.io/<owner>/dracin:latest       <- dengan model GGUF (~20 GB)
+ghcr.io/<owner>/dracin:latest-code  <- tanpa model (~8-10 GB)
+ghcr.io/<owner>/dracin:<sha7>       <- versi per commit
 ```
 
 ### Model dibake atau tidak
@@ -655,7 +657,16 @@ Kalau build tetap kehabisan disk, pakai `bake_model=false` lalu unduh model saat
 
 ### Pakai di Vast.ai
 
-1. Set image ke `<user>/dracin:latest`.
+1. Set image ke `ghcr.io/<owner>/dracin:latest`.
+
+   Kalau package masih privat, login dulu di instance Vast.ai:
+
+   ```bash
+   echo $GHCR_TOKEN | docker login ghcr.io -u <username-github> --password-stdin
+   ```
+
+   `GHCR_TOKEN` adalah Personal Access Token GitHub dengan scope `read:packages`.
+
 2. Set environment variable berikut di template Vast.ai:
 
 ```text
