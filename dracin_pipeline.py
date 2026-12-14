@@ -228,18 +228,33 @@ def episodes_to_shots(episode: dict[str, Any], config: dict[str, Any]) -> list[d
 
 
 def update_state_atomic(path: str | Path, state: dict[str, Any], result: dict[str, Any]) -> None:
-    """Write state only after validated output, replacing the file atomically."""
+    """Write state only after validated output, replacing the file atomically.
+
+    Hanya episode yang punya `beats` yang disimpan ke `episode_scripts`. Episode
+    dari mode arc_outline hanya berisi ringkasan (tanpa beats); kalau ikut
+    disimpan, ia akan menimpa naskah asli dari episodes_batch dan generate video
+    gagal dengan "episode needs non-empty beats".
+    """
     new_state = dict(state)
-    new_state["episode_cursor"] = int(state.get("episode_cursor", 1)) + len(result.get("episodes", []))
     new_state["last_continuity_notes"] = result.get("continuity_notes", [])
     for key in ("timeline", "character_status", "reveals_completed", "arc_summaries", "locations", "items"):
         if key in result:
             new_state[key] = result[key]
-    if result.get("episodes"):
-        new_state.setdefault("episode_scripts", {})
-        for episode in result["episodes"]:
-            if isinstance(episode, dict) and episode.get("episode") is not None:
-                new_state["episode_scripts"][str(episode["episode"])] = episode
+
+    scripts = dict(new_state.get("episode_scripts", {}))
+    written = 0
+    for episode in result.get("episodes", []):
+        if not isinstance(episode, dict) or episode.get("episode") is None:
+            continue
+        if not episode.get("beats"):
+            continue  # ringkasan arc, bukan naskah
+        scripts[str(episode["episode"])] = episode
+        written += 1
+    if written:
+        new_state["episode_scripts"] = scripts
+    # cursor hanya maju untuk episode yang benar-benar ditulis
+    new_state["episode_cursor"] = int(state.get("episode_cursor", 1)) + written
+
     target = Path(path)
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=target.parent, delete=False) as file:
         json.dump(new_state, file, ensure_ascii=False, indent=2)

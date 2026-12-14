@@ -148,6 +148,12 @@
 - [x] `download_models.py` dipisah jadi `fetch()` + `main()` agar bisa diuji.
 - [x] `test_download_models.py`: cek file asli (bukan symlink), subfolder repo, idempoten, dan jalur gagal.
 
+## Perbaiki arc_outline menimpa naskah (selesai)
+
+- [x] `update_state_atomic` hanya menyimpan episode yang punya `beats` ke `episode_scripts`.
+- [x] `episode_cursor` maju hanya untuk episode yang benar-benar ditulis.
+- [x] Test regresi ditambahkan di `test_dracin_pipeline.py`.
+
 ## Verification Log
 
 - 2026-12-13 — `python -m py_compile` + `python test_dracin_pipeline.py` + `python test_video_pipeline.py` — exit 0; self-check lulus.
@@ -200,6 +206,8 @@
 - 2026-12-14 — dikembalikan ke Docker Hub — exit 0; username `sujinwo555` dari env, password tetap `secrets.DOCKER_PAT`.
 - 2026-12-14 — build Docker Hub gagal di langkah build: `FileNotFoundError` pada file model karena `shutil.move` memindahkan symlink dari `hf_hub_download`, bukan file aslinya.
 - 2026-12-14 — perbaikan `download_models.py` — exit 0; `test_download_models.py` lulus (file asli bukan symlink, subfolder repo, idempoten, jalur gagal).
+- 2026-12-14 — build image berhasil: run 49250212217 success 22m0s, image 15,64 GB di Docker Hub, model terverifikasi (unet 5,03 GB, encoder 6,27 GB, vae 1,31 GB), torch 2.5.1+cu124.
+- 2026-12-14 — bug `episode needs non-empty beats` direproduksi: arc_outline menimpa naskah episodes_batch. Diperbaiki, lalu diverifikasi end-to-end (3 episode, semua punya beats, `episodes_to_shots` berhasil).
 
 Catatan: `pnpm typecheck`/`pnpm test` tidak relevan (proyek Python-only).
 
