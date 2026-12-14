@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "language": "id-ID",
+  "premise": "Tulis ide dasar, premis, atau alur cerita di sini.",
+  "main_characters": [
+    {
+      "id": "protagonist",
+      "name": "Nama Utama",
+      "role": "protagonis",
+      "traits": ["tegas"],
+      "goal": "Tujuan utama",
+      "character_visual_lock": "Deskripsi visual persis yang wajib dipertahankan."
+    }
+  ],
+  "supporting_characters": [],
+  "themes": ["balas dendam"],
+  "genre": "Drama Fantasi",
+  "target_episodes": 100,
+  "episode_duration_seconds": {"min": 120, "max": 180},
+  "tone": "cepat, dramatis, hook kuat",
+  "beat_rules": {"min": 3, "max": 5, "seconds_per_beat": {"min": 25, "max": 40}, "hook_seconds": 15, "cliffhanger_seconds": 10}
+}

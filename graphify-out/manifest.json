@@ -1,0 +1,98 @@
+{
+  "PLAN.md": {
+    "mtime": 1797230373.6673377,
+    "seen": 1797230387.0808017,
+    "ast_hash": "ec0f88af32015d0ec04efd6b505e2cf0",
+    "semantic_hash": ""
+  },
+  "dracin_pipeline.py": {
+    "mtime": 1797222557.2027667,
+    "seen": 1797222997.8251746,
+    "ast_hash": "9c3338c945ab1aa062396c2093297bad",
+    "semantic_hash": ""
+  },
+  "story_config.json": {
+    "mtime": 1797167589.569551,
+    "seen": 1797167633.9932132,
+    "ast_hash": "5f1e62ca6843222a1a7bde061d93114a",
+    "semantic_hash": ""
+  },
+  "story_state.json": {
+    "mtime": 1797228958.525955,
+    "seen": 1797229374.0243878,
+    "ast_hash": "5a4d6e2899b338d6319bd265a440466d",
+    "semantic_hash": ""
+  },
+  "test_dracin_pipeline.py": {
+    "mtime": 1797168856.5335605,
+    "seen": 1797168860.4627512,
+    "ast_hash": "02bffa621051f47c35fe9c4bca258ee1",
+    "semantic_hash": ""
+  },
+  "story_skill.md": {
+    "mtime": 1797168852.7476213,
+    "seen": 1797168860.4627557,
+    "ast_hash": "518f126f0481e1a552c48773c0d8551a",
+    "semantic_hash": ""
+  },
+  "test_video_pipeline.py": {
+    "mtime": 1797220293.4363716,
+    "seen": 1797220619.059755,
+    "ast_hash": "d2e52bffa04357e908f06027ac8b19e8",
+    "semantic_hash": ""
+  },
+  "video_pipeline.py": {
+    "mtime": 1797222603.753867,
+    "seen": 1797222997.8251975,
+    "ast_hash": "7be53e6c546955285df00028690bfef7",
+    "semantic_hash": ""
+  },
+  "autopilot.py": {
+    "mtime": 1797228948.3282666,
+    "seen": 1797229374.0243692,
+    "ast_hash": "3db459c0eb2f94df704b07cc2c294fda",
+    "semantic_hash": ""
+  },
+  "setup_pipeline.py": {
+    "mtime": 1797230242.4993577,
+    "seen": 1797230387.0807848,
+    "ast_hash": "faa4db463f1c8f0579e11f3d68f6e487",
+    "semantic_hash": ""
+  },
+  "subtitle_pipeline.py": {
+    "mtime": 1797221818.5634208,
+    "seen": 1797221881.337729,
+    "ast_hash": "85c2ce169ec10b7856af7471403dc498",
+    "semantic_hash": ""
+  },
+  "test_subtitle_pipeline.py": {
+    "mtime": 1797221782.2832031,
+    "seen": 1797221881.3377326,
+    "ast_hash": "3641008c8d9014658b605eebe5ba7cbe",
+    "semantic_hash": ""
+  },
+  "test_vastai_episode.py": {
+    "mtime": 1797223295.0967636,
+    "seen": 1797223551.620914,
+    "ast_hash": "c6768eb90cf6da659e3b71b5ff80852d",
+    "semantic_hash": ""
+  },
+  "settings.py": {
+    "mtime": 1797230310.0701916,
+    "seen": 1797230387.0807824,
+    "ast_hash": "2948bccbeb3486731c52d320d31abf8f",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1797230347.5145767,
+    "seen": 1797230387.0808034,
+    "ast_hash": "7429ea91c5daecc1809346fa5524dce9",
+    "semantic_hash": ""
+  },
+  "storage.py": {
+    "mtime": 1797228843.6165628,
+    "seen": 1797229374.024384,
+    "ast_hash": "0624f3783789bad146cbc3a15a602235",
+    "semantic_hash": ""
+  }
+}
